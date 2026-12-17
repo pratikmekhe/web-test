@@ -43,3 +43,5 @@ next-env.d.ts
 
 # originals moved out by cinematic-web optimize-assets
 /asset-originals/
+
+.vercel

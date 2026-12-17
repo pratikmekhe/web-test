@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
+import { SITE_URL } from "@/lib/site";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  return [{ url: "https://ember-coffee.example", lastModified: "2026-12-17", changeFrequency: "monthly", priority: 1 }];
+  return [{ url: SITE_URL, lastModified: "2026-12-17", changeFrequency: "monthly", priority: 1 }];
 }

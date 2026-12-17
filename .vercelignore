@@ -1,0 +1,5 @@
+.env*
+!.env.example
+asset-originals
+node_modules
+.next

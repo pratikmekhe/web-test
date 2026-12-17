@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
 import { Fraunces, Inter } from "next/font/google";
+import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 const fraunces = Fraunces({ variable: "--font-fraunces", subsets: ["latin"] });
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 
-// Replace with the real domain once it is connected (deploy-vercel skill).
-const SITE_URL = "https://ember-coffee.example";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
