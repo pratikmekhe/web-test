@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { getSupabase } from "@/lib/supabase";
+import { submitLead } from "@/lib/submit-lead";
 
 type Status = { kind: "idle" | "sending" | "ok" | "error"; message?: string };
 type Errors = Partial<Record<"name" | "email" | "message", string>>;
@@ -46,20 +46,25 @@ export default function Contact() {
     if (Object.keys(found).length) return;
 
     setStatus({ kind: "sending" });
-    const supabase = await getSupabase();
-    if (!supabase) {
-      setStatus({ kind: "error", message: "The form isn't connected yet. Please email hello@ember-coffee.example." });
+    // Saves to Supabase, or to NEXT_PUBLIC_LEADS_ENDPOINT (PHP/MySQL on cPanel, WordPress) when that is set.
+    const result = await submitLead({ name, email, message }, Date.now() - openedAt.current);
+    if (result.ok) {
+      form.reset();
+      setStatus({ kind: "ok" });
       return;
     }
-    const { error } = await supabase
-      .from("leads")
-      .insert({ name: name.trim(), email: email.trim(), message: message.trim() });
-    if (error) {
-      setStatus({ kind: "error", message: "That didn't send. Please try again, or email hello@ember-coffee.example." });
+    if (result.reason === "invalid" && result.errors) {
+      setErrors(result.errors as Errors);
+      setStatus({ kind: "idle" });
       return;
     }
-    form.reset();
-    setStatus({ kind: "ok" });
+    const messages = {
+      not_connected: "The form isn't connected yet. Please email hello@ember-coffee.example.",
+      rate_limited: "You've sent a few messages already - please wait a few minutes, or email hello@ember-coffee.example.",
+      failed: "That didn't send. Please try again, or email hello@ember-coffee.example.",
+      invalid: "Please check the fields above.",
+    } as const;
+    setStatus({ kind: "error", message: messages[result.reason] });
   }
 
   const field =
