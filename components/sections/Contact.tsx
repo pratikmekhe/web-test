@@ -1,0 +1,120 @@
+"use client";
+
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { getSupabase } from "@/lib/supabase";
+
+type Status = { kind: "idle" | "sending" | "ok" | "error"; message?: string };
+type Errors = Partial<Record<"name" | "email" | "message", string>>;
+
+const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+function validate(name: string, email: string, message: string): Errors {
+  const e: Errors = {};
+  if (!name.trim()) e.name = "Please tell us your name.";
+  else if (name.length > 120) e.name = "That name is too long.";
+  if (!EMAIL.test(email.trim())) e.email = "That email doesn't look right - check for the @.";
+  if (!message.trim()) e.message = "Please write a short message.";
+  else if (message.length > 5000) e.message = "Please keep it under 5,000 characters.";
+  return e;
+}
+
+export default function Contact() {
+  const [status, setStatus] = useState<Status>({ kind: "idle" });
+  const [errors, setErrors] = useState<Errors>({});
+  const openedAt = useRef(0);
+  useEffect(() => {
+    openedAt.current = Date.now(); // when the visitor could first see the form
+  }, []);
+
+  async function onSubmit(ev: FormEvent<HTMLFormElement>) {
+    ev.preventDefault();
+    if (status.kind === "sending") return;
+    const form = ev.currentTarget;
+    const data = new FormData(form);
+    const name = String(data.get("name") ?? "");
+    const email = String(data.get("email") ?? "");
+    const message = String(data.get("message") ?? "");
+
+    // Spam: bots fill the hidden field or submit instantly. Pretend success, save nothing.
+    if (data.get("company") || Date.now() - openedAt.current < 2500) {
+      setStatus({ kind: "ok" });
+      return;
+    }
+
+    const found = validate(name, email, message);
+    setErrors(found);
+    if (Object.keys(found).length) return;
+
+    setStatus({ kind: "sending" });
+    const supabase = await getSupabase();
+    if (!supabase) {
+      setStatus({ kind: "error", message: "The form isn't connected yet. Please email hello@ember-coffee.example." });
+      return;
+    }
+    const { error } = await supabase
+      .from("leads")
+      .insert({ name: name.trim(), email: email.trim(), message: message.trim() });
+    if (error) {
+      setStatus({ kind: "error", message: "That didn't send. Please try again, or email hello@ember-coffee.example." });
+      return;
+    }
+    form.reset();
+    setStatus({ kind: "ok" });
+  }
+
+  const field =
+    "mt-2 w-full rounded-md border border-ink/25 bg-cream px-4 py-3 text-ink placeholder:text-muted/70 focus:border-ember focus:outline-none";
+
+  return (
+    <section id="contact" className="py-24 md:py-32">
+      <div className="mx-auto grid max-w-6xl gap-12 px-5 md:grid-cols-2 md:px-8">
+        <div className="reveal">
+          <h2 className="font-display text-3xl font-semibold md:text-5xl">Order or ask us anything</h2>
+          <p className="mt-4 max-w-md text-muted">
+            Tell us which coffee and how you brew it. We reply within one working day.
+          </p>
+        </div>
+
+        {status.kind === "ok" ? (
+          <div role="status" className="rounded-md border border-ink/15 p-8">
+            <p className="font-display text-2xl font-semibold">Thank you - it&apos;s with us.</p>
+            <p className="mt-2 text-muted">We&apos;ll reply within one working day.</p>
+          </div>
+        ) : (
+          <form onSubmit={onSubmit} noValidate className="space-y-5">
+            <div>
+              <label htmlFor="name" className="text-sm font-medium">Name</label>
+              <input id="name" name="name" autoComplete="name" className={field} aria-invalid={!!errors.name} aria-describedby="name-err" />
+              {errors.name && <p id="name-err" className="mt-1 text-sm text-ember">{errors.name}</p>}
+            </div>
+            <div>
+              <label htmlFor="email" className="text-sm font-medium">Email</label>
+              <input id="email" name="email" type="email" autoComplete="email" className={field} aria-invalid={!!errors.email} aria-describedby="email-err" />
+              {errors.email && <p id="email-err" className="mt-1 text-sm text-ember">{errors.email}</p>}
+            </div>
+            <div>
+              <label htmlFor="message" className="text-sm font-medium">Message</label>
+              <textarea id="message" name="message" rows={5} className={field} aria-invalid={!!errors.message} aria-describedby="message-err" />
+              {errors.message && <p id="message-err" className="mt-1 text-sm text-ember">{errors.message}</p>}
+            </div>
+            {/* Honeypot: hidden from people, tempting to bots. */}
+            <div aria-hidden="true" className="absolute -left-[9999px]">
+              <label htmlFor="company">Company</label>
+              <input id="company" name="company" tabIndex={-1} autoComplete="off" />
+            </div>
+            <button
+              type="submit"
+              disabled={status.kind === "sending"}
+              className="rounded-md bg-ember px-6 py-3 font-medium text-cream transition-transform hover:-translate-y-0.5 disabled:opacity-60"
+            >
+              {status.kind === "sending" ? "Sending…" : "Send enquiry"}
+            </button>
+            {status.kind === "error" && (
+              <p role="alert" className="text-sm text-ember">{status.message}</p>
+            )}
+          </form>
+        )}
+      </div>
+    </section>
+  );
+}

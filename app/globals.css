@@ -1,0 +1,50 @@
+@import "tailwindcss";
+
+/* Estate Ledger design system - see CLAUDE.md */
+@theme inline {
+  --color-cream: #f5efe6;
+  --color-ink: #1c1714;
+  --color-ember: #c2410c;
+  --color-espresso: #3b2a20;
+  --color-muted: #6e6259;
+  --font-display: var(--font-fraunces);
+  --font-sans: var(--font-inter);
+  --radius-md: 6px;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--color-cream);
+  color: var(--color-ink);
+  font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-ember);
+  outline-offset: 3px;
+}
+
+/* Quiet section reveal: once, under half a second. */
+.reveal {
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 0.45s ease, transform 0.45s ease;
+}
+.reveal.is-in {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}

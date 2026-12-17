@@ -1,0 +1,54 @@
+@AGENTS.md
+
+# Ember Coffee Roasters
+
+Marketing website for Ember Coffee Roasters: small-batch Indian coffee, roasted in Bengaluru and sold online. **Demo brand** - all reviews, numbers and people are invented and labelled as such.
+
+## Brief
+
+Ember Coffee Roasters sells small-batch Indian coffee online to home brewers aged 25 to 40. The site's one goal is to get visitors to send an enquiry or order. It should feel warm, calm and confident, like a good cafe in the morning.
+
+## Hosting
+
+- Target: Vercel
+- Build shape: B Node server (Next.js default)
+- Form messages stored in: Supabase (`public.leads`, insert-only for the public)
+
+## Stack
+
+- Next.js 16 (App Router) + TypeScript, Cache Components on
+- Tailwind CSS 4
+- GSAP + ScrollTrigger (pinned story), Three.js (one 3D bean), Supabase JS (form)
+
+## Rules
+
+- Simple, readable code. One component per file in `components/`.
+- Mobile first: every section works at 390px wide.
+- Real copy only, never lorem ipsum. Mark anything invented.
+- Ask before installing any new package.
+- Commit straight to `main`, no branches. Commit after every small thing that works.
+- Keys only in `.env.local`; never secret keys in browser code.
+
+## Design
+
+Direction: "Estate Ledger".
+
+### Fonts
+- Display: Fraunces, for headings.
+- Body: Inter, for everything else.
+
+### Colours
+| Role | Hex | Used for |
+| --- | --- | --- |
+| Background | `#F5EFE6` | Page background (cream) |
+| Text | `#1C1714` | Headings and body (near-black) |
+| Primary | `#C2410C` | Buttons and key highlights (burnt orange) |
+| Accent | `#3B2A20` | Dark bands (espresso) |
+| Muted | `#6E6259` | Secondary text |
+
+### Design rules
+- Only colours from the palette.
+- The same spacing between every section (`py-24 md:py-32`).
+- Small rounded corners, the same everywhere (`rounded-md`).
+- One accent colour (primary) only for buttons and key highlights.
+- Motion: quick (<0.5s), once, respects reduced motion. Cinematic moves allowed: video hero + pinned "From bean to cup" story + one 3D bean.
