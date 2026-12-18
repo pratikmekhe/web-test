@@ -1,0 +1,16 @@
+# Keep secrets and local junk out of the image. Next.js standalone output COPIES any .env file
+# it loads at build time into the server folder - so .env files must never reach the build.
+.env*
+!.env.example
+.git
+.gitignore
+node_modules
+.next
+out
+deploy
+asset-originals
+.vercel
+*.log
+Dockerfile*
+compose*.y*ml
+README.md
