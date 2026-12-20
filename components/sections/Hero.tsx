@@ -1,10 +1,18 @@
-import HeroVideo from "@/components/HeroVideo";
+import Image from "next/image";
 
 export default function Hero() {
   return (
     <section id="top" className="relative flex min-h-svh items-end overflow-hidden bg-espresso text-cream">
-      <HeroVideo />
-      {/* Gradient only where the text sits, so the video still reads as a video. */}
+      {/* AI-generated still (Higgsfield, see assets-plan.md). The hero video can later be made from it. */}
+      <Image
+        src="/images/hero-test.webp"
+        alt="A handmade ceramic cup of black coffee with steam rising, beside roasted beans on an oak table by a window"
+        fill
+        preload
+        sizes="100vw"
+        className="object-cover object-[55%_center] landscape:object-left"
+      />
+      {/* Gradient only where the text sits, so the photo stays bright. */}
       <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-tr from-ink/80 via-ink/30 to-transparent" />
 
       <div className="relative mx-auto w-full max-w-6xl px-5 pb-20 md:px-8 md:pb-28">
