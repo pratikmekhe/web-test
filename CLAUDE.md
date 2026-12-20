@@ -51,4 +51,4 @@ Direction: "Estate Ledger".
 - The same spacing between every section (`py-24 md:py-32`).
 - Small rounded corners, the same everywhere (`rounded-md`).
 - One accent colour (primary) only for buttons and key highlights.
-- Motion: quick (<0.5s), once, respects reduced motion. Cinematic moves allowed: video hero + pinned "From bean to cup" story + one 3D bean.
+- Motion: quick (<0.5s), once, respects reduced motion. Cinematic moves allowed: video hero + pinned "From bean to cup" story (its picture is a hand grinder coming apart, played by the scroll). The 3D bean was retired on 2026-12-20 for the roaster photo; `components/BeanStage.tsx` is kept but unused.

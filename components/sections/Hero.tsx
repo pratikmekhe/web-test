@@ -1,17 +1,23 @@
 import Image from "next/image";
+import HeroVideo from "@/components/HeroVideo";
+
+// Same framing for the photo and the video (the video was made from the photo, see assets-plan.md).
+const framing = "object-cover object-[55%_center] landscape:object-left";
 
 export default function Hero() {
   return (
     <section id="top" className="relative flex min-h-svh items-end overflow-hidden bg-espresso text-cream">
-      {/* AI-generated still (Higgsfield, see assets-plan.md). The hero video can later be made from it. */}
+      {/* AI-generated still (Higgsfield): loads first, and is all that reduced-motion visitors see. */}
       <Image
         src="/images/hero-test.webp"
         alt="A handmade ceramic cup of black coffee with steam rising, beside roasted beans on an oak table by a window"
         fill
         preload
         sizes="100vw"
-        className="object-cover object-[55%_center] landscape:object-left"
+        className={framing}
       />
+      {/* Steam-only video made from the photo; fades in over it once playing. */}
+      <HeroVideo className={framing} />
       {/* Gradient only where the text sits, so the photo stays bright. */}
       <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-tr from-ink/80 via-ink/30 to-transparent" />
 
