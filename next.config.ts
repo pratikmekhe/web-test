@@ -15,8 +15,17 @@ const turbopack: NextConfig["turbopack"] = {
   },
 };
 
-// The admin page: never inside another site's frame, never passed on as a referrer.
+// Safety headers for every page. The admin page is stricter and must come last, because the last match wins:
+// never inside any frame, never passed on as a referrer. (The static build ignores these: set them at the host.)
 const headers: NextConfig["headers"] = async () => [
+  {
+    source: "/:path*",
+    headers: [
+      { key: "X-Content-Type-Options", value: "nosniff" },
+      { key: "X-Frame-Options", value: "SAMEORIGIN" },
+      { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+    ],
+  },
   { source: "/admin", headers: [{ key: "X-Frame-Options", value: "DENY" }, { key: "Referrer-Policy", value: "no-referrer" }] },
 ];
 

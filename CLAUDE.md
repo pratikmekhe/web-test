@@ -19,7 +19,17 @@ Ember Coffee Roasters sells small-batch Indian coffee online to home brewers age
 - `/admin` edits coffees, questions, reviews and contact details; `lib/admin-config.ts` says which fields and how long. Everything else stays in code.
 - Content lives in Supabase (`site_content`), read with `getContent()`. The defaults in the config are only the starting text: after the first save, change content in `/admin`, not here.
 - Files named `*.server.ts(x)` in `app/` are left out of the cPanel (static) build.
-- Never store the original of an uploaded photo; never use `dangerouslySetInnerHTML`.
+- Never store the original of an uploaded photo; never use `dangerouslySetInnerHTML` (one exception: the fixed search data in `app/page.tsx`).
+
+## Pages
+
+| Address | Job in one line |
+| --- | --- |
+| `/` | Get visitors to send an enquiry or order |
+| `/privacy` | Say truthfully what the form keeps; update it when the form, database or host changes |
+| any wrong address | `app/not-found.tsx`, with a way back |
+
+A new public page also goes in `scripts/seo-files.mjs` (sitemap) and gets its own title, description and canonical.
 
 ## Stack
 
@@ -29,6 +39,7 @@ Ember Coffee Roasters sells small-batch Indian coffee online to home brewers age
 
 ## Rules
 
+- On dark bands use cream text, never burnt orange (too faint to read).
 - Simple, readable code. One component per file in `components/`.
 - Mobile first: every section works at 390px wide.
 - Real copy only, never lorem ipsum. Mark anything invented.

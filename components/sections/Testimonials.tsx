@@ -11,21 +11,21 @@ export default async function Testimonials() {
         <h2 id="testimonials-title" className="sr-only">What customers say</h2>
         <figure className="reveal max-w-3xl">
           <blockquote className="font-display text-2xl leading-snug md:text-4xl">“{lead.quote}”</blockquote>
-          <figcaption className="mt-6 text-sm opacity-80">
-            {lead.name} · <span className="text-ember">{lead.coffee}</span>
+          <figcaption className="mt-6 text-sm">
+            {lead.name} · <span className="font-semibold">{lead.coffee}</span>
           </figcaption>
         </figure>
         <div className="mt-16 grid gap-10 md:grid-cols-2 md:pl-24">
           {others.map((t) => (
             <figure key={t.name + t.quote} className="reveal">
-              <blockquote className="text-lg opacity-90">“{t.quote}”</blockquote>
-              <figcaption className="mt-3 text-sm opacity-70">
+              <blockquote className="text-lg">“{t.quote}”</blockquote>
+              <figcaption className="mt-3 text-sm text-cream/80">
                 {t.name} · {t.coffee}
               </figcaption>
             </figure>
           ))}
         </div>
-        <p className="mt-12 text-xs opacity-50">Demo site: reviews are illustrative.</p>
+        <p className="mt-12 text-xs text-cream/75">Demo site: reviews are illustrative.</p>
       </div>
     </section>
   );

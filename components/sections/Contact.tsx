@@ -114,6 +114,9 @@ export default function Contact({ email: address, reply }: { email: string; repl
             >
               {status.kind === "sending" ? "Sending…" : "Send enquiry"}
             </button>
+            <p className="text-sm text-muted">
+              We use your details only to answer you. <a href="/privacy" className="underline underline-offset-4 hover:text-ink">Privacy</a>
+            </p>
             {status.kind === "error" && (
               <p role="alert" className="text-sm text-ember">{status.message}</p>
             )}
