@@ -14,6 +14,13 @@ Ember Coffee Roasters sells small-batch Indian coffee online to home brewers age
 - Build shape: B Node server (Next.js default)
 - Form messages stored in: Supabase (`public.leads`, insert-only for the public)
 
+## Admin page
+
+- `/admin` edits coffees, questions, reviews and contact details; `lib/admin-config.ts` says which fields and how long. Everything else stays in code.
+- Content lives in Supabase (`site_content`), read with `getContent()`. The defaults in the config are only the starting text: after the first save, change content in `/admin`, not here.
+- Files named `*.server.ts(x)` in `app/` are left out of the cPanel (static) build.
+- Never store the original of an uploaded photo; never use `dangerouslySetInnerHTML`.
+
 ## Stack
 
 - Next.js 16 (App Router) + TypeScript, Cache Components on

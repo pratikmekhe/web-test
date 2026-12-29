@@ -9,8 +9,11 @@ import Testimonials from "@/components/sections/Testimonials";
 import Faq from "@/components/sections/Faq";
 import Contact from "@/components/sections/Contact";
 import Footer from "@/components/sections/Footer";
+import type { ContactDetails } from "@/lib/admin-config";
+import { getContent } from "@/lib/content";
 
-export default function Home() {
+export default async function Home() {
+  const contact = await getContent<ContactDetails>("contact");
   return (
     <>
       <Nav />
@@ -22,7 +25,7 @@ export default function Home() {
         <BeanToCup />
         <Testimonials />
         <Faq />
-        <Contact />
+        <Contact email={contact.email} reply={contact.reply} />
       </main>
       <Footer />
       <Reveal />

@@ -18,7 +18,7 @@ function validate(name: string, email: string, message: string): Errors {
   return e;
 }
 
-export default function Contact() {
+export default function Contact({ email: address, reply }: { email: string; reply: string }) {
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const [errors, setErrors] = useState<Errors>({});
   const openedAt = useRef(0);
@@ -59,9 +59,9 @@ export default function Contact() {
       return;
     }
     const messages = {
-      not_connected: "The form isn't connected yet. Please email hello@ember-coffee.example.",
-      rate_limited: "You've sent a few messages already - please wait a few minutes, or email hello@ember-coffee.example.",
-      failed: "That didn't send. Please try again, or email hello@ember-coffee.example.",
+      not_connected: `The form isn't connected yet. Please email ${address}.`,
+      rate_limited: `You've sent a few messages already - please wait a few minutes, or email ${address}.`,
+      failed: `That didn't send. Please try again, or email ${address}.`,
       invalid: "Please check the fields above.",
     } as const;
     setStatus({ kind: "error", message: messages[result.reason] });
@@ -76,14 +76,14 @@ export default function Contact() {
         <div className="reveal">
           <h2 className="font-display text-3xl font-semibold md:text-5xl">Order or ask us anything</h2>
           <p className="mt-4 max-w-md text-muted">
-            Tell us which coffee and how you brew it. We reply within one working day.
+            Tell us which coffee and how you brew it. We reply {reply}.
           </p>
         </div>
 
         {status.kind === "ok" ? (
           <div role="status" className="rounded-md border border-ink/15 p-8">
             <p className="font-display text-2xl font-semibold">Thank you - it&apos;s with us.</p>
-            <p className="mt-2 text-muted">We&apos;ll reply within one working day.</p>
+            <p className="mt-2 text-muted">We&apos;ll reply {reply}.</p>
           </div>
         ) : (
           <form onSubmit={onSubmit} noValidate className="space-y-5">

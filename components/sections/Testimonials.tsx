@@ -1,15 +1,10 @@
-// Demo brand: these customers and quotes are invented. Use real words from real customers on a real site.
-const lead = {
-  quote: "The Araku tastes like it was roasted yesterday - because it was. I've stopped buying supermarket coffee.",
-  name: "Priya N.",
-  coffee: "Araku Valley",
-};
-const others = [
-  { quote: "Monsoon Malabar in my moka pot every morning. Smooth, never bitter.", name: "Rahul S.", coffee: "Monsoon Malabar" },
-  { quote: "They answered my grind question within an hour. Lovely people.", name: "Ananya K.", coffee: "Chikmagalur Estate" },
-];
+import { getContent } from "@/lib/content";
+import type { Review } from "@/lib/admin-config";
 
-export default function Testimonials() {
+// Demo brand: the customers and quotes are invented. Use real words from real customers on a real site.
+export default async function Testimonials() {
+  const [lead, ...others] = await getContent<Review[]>("reviews");
+  if (!lead) return null;
   return (
     <section aria-labelledby="testimonials-title" className="bg-espresso py-24 text-cream md:py-32">
       <div className="mx-auto max-w-6xl px-5 md:px-8">
@@ -22,7 +17,7 @@ export default function Testimonials() {
         </figure>
         <div className="mt-16 grid gap-10 md:grid-cols-2 md:pl-24">
           {others.map((t) => (
-            <figure key={t.name} className="reveal">
+            <figure key={t.name + t.quote} className="reveal">
               <blockquote className="text-lg opacity-90">“{t.quote}”</blockquote>
               <figcaption className="mt-3 text-sm opacity-70">
                 {t.name} · {t.coffee}
