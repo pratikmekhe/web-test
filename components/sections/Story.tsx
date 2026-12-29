@@ -1,8 +1,8 @@
 import Image from "next/image";
 
 // Demo brand: this story is invented for the practice site.
-// The roaster photo is AI-generated (Higgsfield, see assets-plan.md). It replaced the 3D bean
-// (components/BeanStage.tsx, kept in the project) to keep the page at three motion effects.
+// The roaster photo is AI-generated (Higgsfield, see assets-plan.md). It replaced a 3D bean
+// to keep the page at three motion effects.
 export default function Story() {
   return (
     <section id="story" className="bg-[#EDE4D7] py-24 md:py-32">

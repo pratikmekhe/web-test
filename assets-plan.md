@@ -9,7 +9,7 @@ Soft warm morning window light from the left. Eye level, 50mm lens, shallow dept
 ## Shot list
 | # | Asset | Where | Shape | File | Status |
 |---|---|---|---|---|---|
-| 1 | Test still: hero | Hero | 16:9 | hero-test.webp | made, 152 KB WebP (1920px) |
+| 1 | Test still: hero | Hero | 16:9 | hero.webp | made, 152 KB WebP (1920px) |
 | 2 | Product: single-estate beans | Products | 4:5 | product-beans.png | later |
 | 3 | Story: roasting | "From bean to cup" | 4:5 | story.png | later |
 | 4 | Hero video (from #1) | Hero | 16:9, 6-8 s | hero.mp4 | later (current hero.mp4 is a placeholder) |
@@ -30,7 +30,7 @@ Soft warm morning window light from the left. Eye level, 50mm lens, shallow dept
 ## Made with
 | File | Tool | Model | Notes |
 |---|---|---|---|
-| public/images/hero-test.webp | Higgsfield | nano_banana_3 (auto), 2k, 16:9 | Test run 2026-12-20; original PNG (6.98 MB) in asset-originals/public/images/; AI-generated |
+| public/images/hero.webp | Higgsfield | nano_banana_3 (auto), 2k, 16:9 | Test run 2026-12-20; original PNG (6.98 MB) in asset-originals/public/images/; AI-generated |
 | public/images/product-beans.webp | Higgsfield | nano_banana_3, 2k, 4:5 | Batch test 2026-12-20; 6.97 MB PNG -> 83 KB; AI-generated |
 | public/images/story-roaster.webp | Higgsfield | nano_banana_3, 2k, 4:5 | Batch test 2026-12-20; 8.86 MB PNG -> 105 KB; AI-generated |
 | public/images/hero.mp4 (+ hero-poster.webp) | Higgsfield | seedance_2_6, 720p, 5 s, from hero still | Replaces the gradient placeholder; 753 KB -> 313 KB; not used on the page yet; AI-generated |

@@ -9,7 +9,7 @@ export default function Hero() {
     <section id="top" className="relative flex min-h-svh items-end overflow-hidden bg-espresso text-cream">
       {/* AI-generated still (Higgsfield): loads first, and is all that reduced-motion visitors see. */}
       <Image
-        src="/images/hero-test.webp"
+        src="/images/hero.webp"
         alt="A handmade ceramic cup of black coffee with steam rising, beside roasted beans on an oak table by a window"
         fill
         preload
