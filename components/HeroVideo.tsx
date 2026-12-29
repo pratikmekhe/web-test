@@ -24,8 +24,16 @@ export default function HeroVideo({ className = "" }: { className?: string }) {
     return () => mq.removeEventListener("change", apply);
   }, []);
 
+  // Play only while the hero is on screen: a video nobody sees still costs battery and smoothness.
   useEffect(() => {
-    if (allowed) ref.current?.play().catch(() => {});
+    const v = ref.current;
+    if (!allowed || !v) return;
+    const io = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) v.play().catch(() => {});
+      else v.pause();
+    });
+    io.observe(v);
+    return () => io.disconnect();
   }, [allowed]);
 
   if (!allowed) return null;

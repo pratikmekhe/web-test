@@ -29,9 +29,9 @@ export default function Nav() {
     >
       <nav
         aria-label="Main"
-        className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4 text-cream md:px-8"
+        className="mx-auto flex max-w-6xl items-center justify-between px-5 py-2 text-cream md:px-8"
       >
-        <a href="#top" className="font-display text-xl font-semibold tracking-tight">
+        <a href="#top" className="inline-flex min-h-11 items-center font-display text-xl font-semibold tracking-tight">
           Ember
         </a>
 

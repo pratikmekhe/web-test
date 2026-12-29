@@ -46,20 +46,35 @@ export default function BeanToCup() {
           { rootMargin: "100% 0px" },
         );
         io.observe(root);
-        const onReady = () => vid.classList.add("is-ready");
-        vid.addEventListener("loadeddata", onReady);
 
-        // One animation-frame loop eases the video towards the scroll position. A new seek starts only
-        // once the last one has finished, or seeks keep cancelling each other and the video falls behind.
-        const tick = () => {
-          if (vid.readyState >= 2 && vid.duration && !vid.seeking) {
-            shown += (target - shown) * 0.2;
+        // One animation-frame loop eases the video towards the scroll position. The easing follows time, so a
+        // slow device shows fewer pictures but doesn't fall behind. A new seek starts only once the last one has
+        // finished, or seeks cancel each other. The loop stops when the video has caught up.
+        let last = 0;
+        const tick = (now: number) => {
+          const dt = last ? Math.min(100, now - last) : 16;
+          last = now;
+          shown += (target - shown) * (1 - Math.exp(-dt / 75));
+          if (Math.abs(target - shown) < 0.0005) shown = target;
+          let settled = shown === target;
+          if (vid.readyState >= 1 && vid.duration) {
             const t = Math.min(vid.duration - 0.05, Math.max(0, shown * vid.duration));
-            if (Math.abs(vid.currentTime - t) > 0.01) vid.currentTime = t;
+            if (Math.abs(vid.currentTime - t) > 0.01) {
+              if (!vid.seeking) vid.currentTime = t;
+              settled = false;
+            }
           }
-          raf = requestAnimationFrame(tick);
+          raf = settled ? 0 : requestAnimationFrame(tick);
+          if (!raf) last = 0;
         };
-        raf = requestAnimationFrame(tick);
+        const wake = () => {
+          if (!raf) raf = requestAnimationFrame(tick);
+        };
+        const onReady = () => {
+          vid.classList.add("is-ready");
+          wake();
+        };
+        vid.addEventListener("loadeddata", onReady);
 
         const tl = gsap.timeline({
           scrollTrigger: {
@@ -72,6 +87,7 @@ export default function BeanToCup() {
             invalidateOnRefresh: true,
             onUpdate: (self) => {
               target = self.progress;
+              wake();
             },
           },
         });

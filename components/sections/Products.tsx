@@ -41,7 +41,7 @@ export default function Products() {
               <p className="mt-1 text-sm text-muted">{c.note}</p>
               <a
                 href="#contact"
-                className="mt-4 self-start text-sm font-medium underline decoration-ink/30 underline-offset-4 hover:decoration-ember"
+                className="mt-1 inline-flex min-h-11 items-center self-start text-sm font-medium underline decoration-ink/30 underline-offset-4 hover:decoration-ember"
               >
                 Add to enquiry
               </a>
