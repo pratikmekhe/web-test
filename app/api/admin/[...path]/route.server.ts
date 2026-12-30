@@ -6,8 +6,9 @@ import { canEmail, changePassword, resetPassword, sendReset, signedOutCookie, si
 import { checkPart, partOf } from "@/lib/admin-check";
 import { admin } from "@/lib/admin-config";
 import { query, together } from "@/lib/admin-db";
-import { extras } from "@/lib/admin-extras";
+import { extras, keepPictures } from "@/lib/admin-extras";
 import { CONTENT_TAG } from "@/lib/content";
+import { readBody } from "@/lib/request-safety";
 
 type Input = { request: Request; body: Record<string, unknown>; bytes: Buffer; rest: string[]; query: URLSearchParams };
 const reply = (status: number, body: unknown, headers: Record<string, string> = {}) =>
@@ -17,7 +18,8 @@ const text = (v: unknown) => (typeof v === "string" ? v : "");
 const OPEN: Record<string, (i: Input) => Promise<Response>> = {
   "POST login": async ({ request, body }) => {
     const r = await signIn(request, text(body.email).slice(0, 254), text(body.password));
-    if (r === "wait") return reply(429, { ok: false, error: "Too many tries. Please wait 15 minutes, or ask for a new password." });
+    if (r === "wait") return reply(429, { ok: false, error: "Too many tries. Please wait up to an hour, or press \"I forgot my password\"." });
+    if (r === "busy") return reply(429, { ok: false, error: "The site is busy. Please try again in a moment." });
     if (r === "wrong") return reply(401, { ok: false, error: "That email and password don't match." });
     return reply(200, { ok: true, user: { name: r.user.name, email: r.user.email } }, { "Set-Cookie": r.cookie });
   },
@@ -27,8 +29,8 @@ const OPEN: Record<string, (i: Input) => Promise<Response>> = {
     return reply(200, { ok: true, email: canEmail() });
   },
   "POST reset": async ({ request, body }) => {
-    const problem = await resetPassword(request, text(body.token), text(body.password));
-    return problem ? reply(422, { ok: false, error: problem }) : reply(200, { ok: true });
+    const r = await resetPassword(request, text(body.token), text(body.password));
+    return "problem" in r ? reply(422, { ok: false, error: r.problem }) : reply(200, { ok: true }, { "Set-Cookie": r.cookie });
   },
 };
 
@@ -87,9 +89,9 @@ const PRIVATE: Record<string, (i: Input, user: User) => Promise<Response>> = {
     const [{ n }] = await query<{ n: number }>("select count(*)::int as n from site_media");
     if (n >= 1000) return reply(409, { ok: false, error: "The picture store is full. Please contact your web designer." });
     try {
-      // Read and written again from scratch: only real photos get through, and hidden data such as the GPS place is gone.
+      // The page never sends more than 2400 x 2400. Read and written again from scratch: only real photos get through, and hidden data such as the GPS place is gone.
       const sharp = (await import("sharp")).default;
-      const image = sharp(bytes, { limitInputPixels: 50_000_000, failOn: "error" });
+      const image = sharp(bytes, { limitInputPixels: 8_000_000, failOn: "error" });
       const { format } = await image.metadata();
       if (!["jpeg", "png", "webp", "avif", "heif"].includes(format ?? "")) throw new Error("format");
       const { data, info } = await image.rotate().resize({ width: 2000, height: 2000, fit: "inside", withoutEnlargement: true }).webp({ quality: 80 }).toBuffer({ resolveWithObject: true });
@@ -97,7 +99,7 @@ const PRIVATE: Record<string, (i: Input, user: User) => Promise<Response>> = {
       // Pictures nobody has used for 60 days, not even in the history, are cleared away.
       after(() => query(`delete from site_media m where created_at < now() - interval '60 days'
         and not exists (select from site_content where data::text like '%' || m.id || '%')
-        and not exists (select from site_content_history where data::text like '%' || m.id || '%')`).catch((e) => console.error("admin: clearing pictures", e.message)));
+        and not exists (select from site_content_history where data::text like '%' || m.id || '%')${keepPictures.map((q) => ` and not exists (${q})`).join("")}`).catch((e) => console.error("admin: clearing pictures", e.message)));
       return reply(200, { ok: true, src: `/api/media/${row.id}`, width: info.width, height: info.height });
     } catch (err) {
       console.error("admin: picture refused", err instanceof Error ? err.message : err);
@@ -111,21 +113,6 @@ const PRIVATE: Record<string, (i: Input, user: User) => Promise<Response>> = {
     return reply(200, { ok: true, enquiries: rows.slice(0, 25), more: rows.length > 25 });
   },
 };
-
-/** Reads at most `max` bytes, whatever the sender claims. */
-async function readBody(request: Request, max: number): Promise<Buffer | null> {
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  const reader = request.body?.getReader();
-  while (reader) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.length;
-    if (size > max) { await reader.cancel(); return null; }
-    chunks.push(value);
-  }
-  return Buffer.concat(chunks);
-}
 
 async function handle(request: Request, ctx: { params: Promise<{ path: string[] }> }): Promise<Response> {
   if (!process.env.ADMIN_DATABASE_URL) {

@@ -15,8 +15,9 @@ const turbopack: NextConfig["turbopack"] = {
   },
 };
 
-// Safety headers for every page. The admin page is stricter and must come last, because the last match wins:
-// never inside any frame, never passed on as a referrer. (The static build ignores these: set them at the host.)
+// Safety headers for every page. The admin page is stricter and must come last, because the last match wins: never inside
+// any frame, never passed on as a referrer, no scripts from elsewhere. (The static build ignores these: set them at the host.)
+const policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 const headers: NextConfig["headers"] = async () => [
   {
     source: "/:path*",
@@ -26,7 +27,14 @@ const headers: NextConfig["headers"] = async () => [
       { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
     ],
   },
-  { source: "/admin", headers: [{ key: "X-Frame-Options", value: "DENY" }, { key: "Referrer-Policy", value: "no-referrer" }] },
+  ...["/admin", "/admin/:path*"].map((source) => ({
+    source,
+    headers: [
+      { key: "X-Frame-Options", value: "DENY" },
+      { key: "Referrer-Policy", value: "no-referrer" },
+      ...(process.env.NODE_ENV === "production" ? [{ key: "Content-Security-Policy", value: policy }] : []), // development needs more
+    ],
+  })),
 ];
 
 // Files called *.server.ts(x) in app/ (the admin page and its routes) exist only in builds that have a server.
@@ -36,7 +44,7 @@ const nextConfig: NextConfig =
   target === "static"
     ? { output: "export", pageExtensions: ["tsx", "ts"], trailingSlash: true, images: { unoptimized: true }, turbopack }
     : target === "standalone"
-      ? { output: "standalone", headers, pageExtensions, cacheComponents: true, partialPrefetching: true, turbopack }
+      ? { output: "standalone", headers, pageExtensions, turbopack } // no Cache Components: built without the database, so pages are made per visitor
       : { headers, pageExtensions, cacheComponents: true, partialPrefetching: true, turbopack };
 
 export default nextConfig;

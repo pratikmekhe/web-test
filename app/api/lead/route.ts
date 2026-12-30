@@ -1,11 +1,14 @@
 // cinematic-web: contact form endpoint as a Next.js Route Handler (server build only - not static export).
 // Stores leads in PostgreSQL via `pg` (Cloud SQL, RDS, Azure, Neon, Supabase direct, a VPS...).
-// MySQL: see templates/node/lib/leads-db.mysql.ts and swap the import below.
+// MySQL: use templates/node/lib/leads-db.mysql.ts as lib/leads-db.ts. Supabase: leads-db.supabase.ts.
+// Email: lib/lead-email.ts sends each saved enquiry to an inbox once its settings exist (off until then).
 // Server-only env (never NEXT_PUBLIC_): DATABASE_URL, LEADS_SALT, optional LEADS_RATE_LIMIT, LEADS_ALLOWED_ORIGINS.
-// Copy to app/api/lead/route.ts and lib/leads-db.ts; set NEXT_PUBLIC_LEADS_ENDPOINT=/api/lead for the form.
+// Copy to app/api/lead/route.ts, lib/leads-db.ts, lib/lead-email.ts and lib/request-safety.ts; set NEXT_PUBLIC_LEADS_ENDPOINT=/api/lead for the form.
 
 import { createHash } from "node:crypto";
+import { emailLead, knownTopic } from "@/lib/lead-email";
 import { countRecent, insertLead } from "@/lib/leads-db";
+import { addressOf, readBody } from "@/lib/request-safety";
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
@@ -38,16 +41,20 @@ export async function POST(request: Request) {
   const origin = allowedOrigin(request);
   let body: Record<string, unknown>;
   try {
-    const raw = await request.text();
-    if (raw.length > 20_000) return json(413, { ok: false, error: "too_large" }, origin);
-    body = JSON.parse(raw);
+    const raw = await readBody(request, 40_000);
+    if (!raw) return json(413, { ok: false, error: "too_large" }, origin);
+    const parsed: unknown = JSON.parse(raw.toString("utf8"));
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("not an object");
+    body = parsed as Record<string, unknown>;
   } catch {
     return json(400, { ok: false, error: "bad_json" }, origin);
   }
 
   const name = String(body.name ?? "").trim();
   const email = String(body.email ?? "").trim();
-  const message = String(body.message ?? "").trim();
+  const topic = knownTopic(body.topic);
+  const text = String(body.message ?? "").trim();
+  const message = topic && text ? `[${topic}] ${text}` : text; // the topic is saved with the message
   const honey = String(body.company ?? "").trim();
   const elapsed = Number(body.elapsed ?? 10_000);
 
@@ -60,18 +67,13 @@ export async function POST(request: Request) {
   if (!message || message.length > 5000) errors.message = "Please write a short message.";
   if (Object.keys(errors).length) return json(422, { ok: false, errors }, origin);
 
-  if (!process.env.DATABASE_URL) {
-    console.error("leads: DATABASE_URL is not set");
+  if (!process.env.DATABASE_URL && !process.env.NEXT_PUBLIC_SUPABASE_URL) {
+    console.error("leads: no database is set (DATABASE_URL, or the Supabase address)");
     return json(500, { ok: false, error: "not_configured" }, origin);
   }
 
-  // Client IP for rate limiting, stored only as a salted hash. Visitors can send their own x-forwarded-for,
-  // so trust the entry added by OUR proxy: the last one (Cloud Run, Caddy, Vercel each append one).
-  // Behind N trusted proxies set LEADS_TRUSTED_PROXY_HOPS=N. No proxy at all → every visitor shares "unknown".
-  const hops = Math.max(1, Number(process.env.LEADS_TRUSTED_PROXY_HOPS ?? 1));
-  const chain = (request.headers.get("x-forwarded-for") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-  const ip = chain[chain.length - hops] || "unknown"; // (x-real-ip is not used: some proxies pass a visitor-sent one through)
-  const ipHash = createHash("sha256").update((process.env.LEADS_SALT ?? "") + ip).digest("hex");
+  // The visitor's address, for the limit: stored only as a salted one-way code. Behind N proxies set LEADS_TRUSTED_PROXY_HOPS=N.
+  const ipHash = createHash("sha256").update((process.env.LEADS_SALT ?? "") + addressOf(request)).digest("hex");
 
   try {
     const limit = Number(process.env.LEADS_RATE_LIMIT ?? 5);
@@ -81,5 +83,6 @@ export async function POST(request: Request) {
     console.error("leads: database error", err instanceof Error ? err.message : err); // never send DB errors to visitors
     return json(500, { ok: false, error: "server_error" }, origin);
   }
+  await emailLead({ name, email, message: text, topic }); // saved first, emailed second; never fails the form
   return json(200, { ok: true }, origin);
 }

@@ -51,7 +51,7 @@ function NewPassword({ token, onDone }: { token?: string; onDone: (text: string)
     setBusy(true); setWrong("");
     const r = token ? await call("POST", "reset", { token, password: next }) : await call("POST", "password", { old, next });
     setBusy(false);
-    if (r.ok) onDone(token ? "Your new password is set. Please sign in." : "Password changed. Other computers were signed out."); else setWrong(r.error ?? "");
+    if (r.ok) onDone(token ? "Your new password is set." : "Password changed. Other computers were signed out."); else setWrong(r.error ?? "");
   };
   return (
     <form onSubmit={go} className="grid max-w-md gap-4">
@@ -97,7 +97,7 @@ function Enquiries({ onExpired }: { onExpired: () => void }) {
 }
 
 export default function AdminApp() {
-  const [user, setUser] = useState<User | null | "asking" | "offline">("asking");
+  const [user, setUser] = useState<User | null | "asking" | "offline" | "open">("asking");
   const [reset, setReset] = useState("");
   const [parts, setParts] = useState<Record<string, Saved> | null>(null);
   const [has, setHas] = useState<string[]>([]);
@@ -118,6 +118,9 @@ export default function AdminApp() {
     setUser(me.user as User);
   }, []);
   useEffect(() => {
+    // Without https the password would cross the network readable, and the sign-in would be thrown away without a word.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- only the browser knows
+    if (process.env.NODE_ENV === "production" && !window.isSecureContext) { setUser("open"); return; }
     const m = window.location.hash.match(/^#reset=([\w-]+)$/);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the part after # exists only in the browser
     if (m) { setReset(m[1]); history.replaceState(null, "", "/admin"); setUser(null); } else void load();
@@ -132,7 +135,8 @@ export default function AdminApp() {
 
   if (user === "asking") return <Card title="One moment...">{null}</Card>;
   if (user === "offline") return <Card title="We can't reach the site"><button className={main} onClick={() => { setUser("asking"); void load(); }}>Try again</button></Card>;
-  if (reset) return <Card title="Choose a new password"><NewPassword token={reset} onDone={(t) => { setReset(""); setNote(t); }} /></Card>;
+  if (user === "open") return <Card title="This address isn't secure"><p>Your password could be read on the way. Please open the page with https:// at the front.</p><a className={`${main} mt-4`} href={`https://${window.location.hostname}/admin`}>Open the secure page</a></Card>;
+  if (reset) return <Card title="Choose a new password"><NewPassword token={reset} onDone={(t) => { setReset(""); setNote(t); setUser("asking"); void load(); }} /></Card>;
   if (!user || !parts) return <Card title="Sign in">{note && <div className="mb-4"><Note kind="good">{note}</Note></div>}<SignIn onIn={() => { setNote(""); void load(); }} /></Card>;
 
   const go = (key: string) => {

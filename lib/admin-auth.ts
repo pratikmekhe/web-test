@@ -4,6 +4,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { admin } from "./admin-config";
 import { query, together } from "./admin-db";
 import { hashPassword, passwordMatches, passwordProblem } from "./admin-password";
+import { addressOf } from "./request-safety";
 
 export type User = { id: string; email: string; name: string };
 const HOURS = 12; // then sign in again
@@ -22,12 +23,8 @@ function cookieOf(request: Request): string {
   return "";
 }
 
-/** The visitor's address, only as a one-way code. Trusts only what our own proxy added (the last entry). */
-function visitor(request: Request): string {
-  const hops = Math.max(1, Number(process.env.LEADS_TRUSTED_PROXY_HOPS ?? 1));
-  const chain = (request.headers.get("x-forwarded-for") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-  return sha(`admin|${chain[chain.length - hops] || "unknown"}`);
-}
+/** The visitor's address, only as a one-way code. */
+const visitor = (request: Request) => sha(`admin|${addressOf(request)}`);
 
 /** Counts this try first and only then allows it, one at a time, so a burst can't slip through. */
 async function allowed(rules: [key: string, most: number, minutes: number][]): Promise<boolean> {
@@ -48,18 +45,41 @@ async function allowed(rules: [key: string, most: number, minutes: number][]): P
   });
 }
 
-let nobody: Promise<string> | undefined; // compared against when the email is unknown, so both answers take as long
+// Checking a password is slow on purpose. Two at a time and a short queue, so a flood of tries can't stall the whole site.
+let running = 0;
+const queue: (() => void)[] = [];
+const full = () => running >= 2 && queue.length >= 20;
+async function inTurn<T>(work: () => Promise<T>): Promise<T | "busy"> {
+  if (running < 2) running++;
+  else if (full()) return "busy";
+  else await new Promise<void>((go) => queue.push(go)); // takes over the place of the one that finishes
+  try { return await work(); } finally { const next = queue.shift(); if (next) next(); else running--; }
+}
 
-export async function signIn(request: Request, email: string, password: string): Promise<{ user: User; cookie: string } | "wrong" | "wait"> {
+/** Signs in only if the password is still the one just checked: it may be changed at this very moment. */
+const START = `with u as (select id from admin_users where id = $2 and password_hash = $3 and not disabled for share)
+  insert into admin_sessions (token_hash, user_id, expires_at) select $1, id, now() + make_interval(hours => $4) from u returning user_id`;
+
+let nobody: Promise<string> | undefined; // compared against when the email is unknown, so both answers take as long
+const pairKey = (request: Request, email: string) => sha(`in|${visitor(request)}|${email}`);
+const emailKey = (email: string) => sha(`in|${email}`);
+
+export async function signIn(request: Request, email: string, password: string): Promise<{ user: User; cookie: string } | "wrong" | "wait" | "busy"> {
   email = email.trim().toLowerCase();
-  const pair = sha(`in|${visitor(request)}|${email}`);
-  if (!(await allowed([[pair, 5, 15], [sha(`in|${visitor(request)}`), 15, 15], [sha(`in|${email}`), 40, 60]]))) return "wait";
+  if (full()) return "busy"; // asked before anything is counted: a try nobody looked at must not lock the owner out
+  const pair = pairKey(request, email);
+  const from = sha(`in|${visitor(request)}`);
+  if (!(await allowed([[pair, 5, 15], [from, 15, 15], [emailKey(email), 40, 60]]))) return "wait";
   const [row] = await query<User & { password_hash: string }>("select id, email, name, password_hash from admin_users where email = $1 and not disabled", [email]);
-  nobody ??= hashPassword(token());
-  const ok = await passwordMatches(password.slice(0, 200), row?.password_hash ?? (await nobody));
+  const spare = await (nobody ??= hashPassword(token())); // always waited for: the first try after a start must not tell either
+  const ok = await inTurn(() => passwordMatches(password.slice(0, 200), row?.password_hash ?? spare));
+  if (ok === "busy") { // the line filled up in the meantime: take this try back
+    await query("delete from admin_attempts where ctid in (select distinct on (key) ctid from admin_attempts where key = any($1) order by key, at desc)", [[pair, from, emailKey(email)]]);
+    return "busy";
+  }
   if (!row || !ok) return "wrong";
   const secret = token();
-  await query("insert into admin_sessions (token_hash, user_id, expires_at) values ($1, $2, now() + make_interval(hours => $3))", [sha(secret), row.id, HOURS]);
+  if (!(await query(START, [sha(secret), row.id, row.password_hash, HOURS])).length) return "wrong";
   await query("delete from admin_attempts where key = $1", [pair]);
   return { user: { id: row.id, email: row.email, name: row.name }, cookie: cookie(secret, HOURS * 3600) };
 }
@@ -98,10 +118,12 @@ export async function changePassword(request: Request, user: User, old: string, 
 
 export const canEmail = () => !!(process.env.RESEND_API_KEY && process.env.ADMIN_EMAIL_FROM && process.env.SITE_URL);
 
-/** Runs after the answer has gone out, so nobody can tell from the time or the words whether the email exists. */
+/** Runs after the answer has gone out, so nobody can tell from the time or the words whether the email exists.
+ *  3 per half hour, as long as a link works: a stranger who uses them up has then sent the owner a link that still works.
+ *  And 10 a day from one address, so that one stranger can't use up the emails that bookings and orders need too. */
 export async function sendReset(request: Request, email: string): Promise<void> {
   email = email.trim().toLowerCase();
-  if (!canEmail() || !(await allowed([[sha(`reset|${email}`), 3, 60], [sha(`reset|${visitor(request)}`), 10, 60]]))) return;
+  if (!canEmail() || !(await allowed([[sha(`reset|${email}`), 3, 30], [sha(`reset|${visitor(request)}`), 10, 1440]]))) return;
   const [user] = await query<User>("select id, email, name from admin_users where email = $1 and not disabled", [email]);
   if (!user) return;
   const secret = token();
@@ -120,24 +142,27 @@ export async function sendReset(request: Request, email: string): Promise<void> 
   if (!res.ok) console.error("admin: reset email not sent, status", res.status);
 }
 
-export async function resetPassword(request: Request, secret: string, next: string): Promise<string> {
-  const gone = "This link has expired or was already used. Please ask for a new one.";
+/** The emailed link proves who it is, so it also signs in. That way nobody can keep the owner out by trying wrong passwords. */
+export async function resetPassword(request: Request, secret: string, next: string): Promise<{ cookie: string } | { problem: string }> {
+  const gone = { problem: "This link has expired or was already used. Please ask for a new one." };
   if (!/^[\w-]{43}$/.test(secret)) return gone;
-  if (!(await allowed([[sha(`use-reset|${visitor(request)}`), 10, 15]]))) return "Too many tries. Please wait 15 minutes.";
+  if (!(await allowed([[sha(`use-reset|${visitor(request)}`), 10, 15]]))) return { problem: "Too many tries. Please wait 15 minutes." };
   const [user] = await query<User>(
     "select u.id, u.email, u.name from admin_resets r join admin_users u on u.id = r.user_id where r.token_hash = $1 and r.expires_at > now() and not u.disabled",
     [sha(secret)],
   );
   if (!user) return gone;
   const problem = problemWith(next, user);
-  if (problem) return problem; // the link stays good for another try
+  if (problem) return { problem }; // the link stays good for another try
   const hash = await hashPassword(next);
+  const session = token();
   return together(async (c) => {
     const used = await c.query("delete from admin_resets where token_hash = $1", [sha(secret)]);
     if (used.rowCount !== 1) return gone; // two people used it at the same moment: only one wins
     await c.query("update admin_users set password_hash = $2 where id = $1", [user.id, hash]);
     await c.query("delete from admin_resets where user_id = $1", [user.id]);
     await c.query("delete from admin_sessions where user_id = $1", [user.id]);
-    return "";
+    await c.query("delete from admin_attempts where key in ($1, $2)", [pairKey(request, user.email), emailKey(user.email)]);
+    return (await c.query(START, [sha(session), user.id, hash, HOURS])).rowCount ? { cookie: cookie(session, HOURS * 3600) } : gone;
   });
 }

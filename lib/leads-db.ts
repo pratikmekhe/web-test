@@ -2,18 +2,25 @@
 // Table: templates/sql/postgres-leads.sql. One pool per server process, reused across requests and hot reloads.
 import "server-only";
 import { Pool } from "pg";
+import { databaseAddress } from "./request-safety";
 
 const g = globalThis as unknown as { leadsPool?: Pool };
 
 function pool(): Pool {
+  if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is not set"); // or pg would quietly try this computer
   if (!g.leadsPool) {
     g.leadsPool = new Pool({
-      connectionString: process.env.DATABASE_URL,
+      connectionString: databaseAddress(process.env.DATABASE_URL),
       max: Number(process.env.LEADS_DB_POOL_MAX ?? 3), // small: serverless/containers scale out instead
       idleTimeoutMillis: 30_000,
       // Managed databases need TLS; set DATABASE_SSL=disable only for a local database.
-      ssl: process.env.DATABASE_SSL === "disable" ? false : { rejectUnauthorized: process.env.DATABASE_SSL !== "no-verify" },
+      ssl: process.env.DATABASE_SSL === "disable" ? false : {
+        // Supabase and some others sign with their own certificate: put their public CA certificate in DATABASE_CA.
+        ca: process.env.DATABASE_CA?.replaceAll("\\n", "\n") || undefined,
+        rejectUnauthorized: process.env.DATABASE_SSL !== "no-verify",
+      },
     });
+    g.leadsPool.on("error", (e) => console.error("database connection lost:", e.message)); // the next request opens a new one
   }
   return g.leadsPool;
 }

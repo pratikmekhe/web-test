@@ -2,11 +2,13 @@
 // Needs: npm i pg server-only && npm i -D @types/pg. Tables: templates/admin/admin.sql
 import "server-only";
 import { Pool, type PoolClient, type QueryResultRow } from "pg";
+import { databaseAddress } from "./request-safety";
 
 const g = globalThis as unknown as { adminPool?: Pool };
 function pool(): Pool {
-  return (g.adminPool ??= new Pool({
-    connectionString: process.env.ADMIN_DATABASE_URL,
+  if (g.adminPool) return g.adminPool;
+  g.adminPool = new Pool({
+    connectionString: databaseAddress(process.env.ADMIN_DATABASE_URL),
     max: Number(process.env.ADMIN_DB_POOL_MAX ?? 3),
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 8_000,
@@ -16,7 +18,9 @@ function pool(): Pool {
       ca: process.env.DATABASE_CA?.replaceAll("\\n", "\n") || undefined,
       rejectUnauthorized: process.env.DATABASE_SSL !== "no-verify",
     },
-  }));
+  });
+  g.adminPool.on("error", (e) => console.error("database connection lost:", e.message)); // the next request opens a new one
+  return g.adminPool;
 }
 
 export async function query<T extends QueryResultRow>(sql: string, values: unknown[] = []): Promise<T[]> {

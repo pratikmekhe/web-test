@@ -17,7 +17,10 @@ Ember Coffee Roasters sells small-batch Indian coffee online to home brewers age
 ## Admin page
 
 - `/admin` edits coffees, questions, reviews and contact details; `lib/admin-config.ts` says which fields and how long. Everything else stays in code.
+- Not connected on the live site yet (no `ADMIN_DATABASE_URL` in Vercel): until then visitors see the defaults. Before connecting, run the plugin's new `admin.sql` and `supabase-leads.sql` in Supabase. Delete this line afterwards.
+- Locked out, or password forgotten: run `node scripts/admin-user.mjs` in this folder and paste the SQL it prints into Supabase. Only locked out: `delete from admin_attempts;`.
 - Content lives in Supabase (`site_content`), read with `getContent()`. The defaults in the config are only the starting text: after the first save, change content in `/admin`, not here.
+- The Docker build has no database: its pages are made for each visitor (`lib/content.ts`), so Cache Components stay off there. Don't wrap sections in `<Suspense>` for it: that hides them from visitors without JavaScript.
 - Files named `*.server.ts(x)` in `app/` are left out of the cPanel (static) build.
 - Never store the original of an uploaded photo; never use `dangerouslySetInnerHTML` (one exception: the fixed search data in `app/page.tsx`).
 
@@ -35,7 +38,7 @@ A new public page also goes in `scripts/seo-files.mjs` (sitemap) and gets its ow
 
 - Next.js 16 (App Router) + TypeScript, Cache Components on
 - Tailwind CSS 4
-- GSAP + ScrollTrigger (pinned story), Three.js (one 3D bean), Supabase JS (form)
+- GSAP + ScrollTrigger (pinned story), Supabase JS (form)
 
 ## Rules
 

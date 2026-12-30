@@ -1,6 +1,6 @@
 # cinematic-web: production image for a Next.js site (output: "standalone").
 # Build:  docker build -t site .
-# Run:    docker run -p 8080:8080 --env-file .env.production.local site
+# Run:    docker run -p 127.0.0.1:8080:8080 --env-file .env.production.local site
 # Public NEXT_PUBLIC_* values are baked in at BUILD time - pass them as build args.
 # Secrets (DATABASE_URL, LEADS_SALT) are given at RUN time only - never as build args, never COPY'd.
 

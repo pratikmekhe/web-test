@@ -18,13 +18,14 @@ export async function passwordMatches(password: string, stored: string): Promise
   return want.length === got.length && timingSafeEqual(want, got);
 }
 
-const COMMON = ["password", "123456", "qwerty", "letmein", "welcome", "admin", "iloveyou", "abc123", "changeme"];
+const COMMON = ["password", "123456", "qwerty", "asdfgh", "abcdefgh", "abcdef", "letmein", "welcome", "admin", "iloveyou", "abc123", "changeme", "spring", "summer", "autumn", "winter"];
 /** Length is what counts. Returns what is wrong, or "" if it is fine. */
 export function passwordProblem(password: string, about: string[]): string {
   const p = password.toLowerCase();
   if (password.length < 12) return "Please use at least 12 characters. Three or four unrelated words work well.";
   if (password.length > 200) return "Please keep it under 200 characters.";
   if (new Set(p).size < 5) return "That one is too easy to guess.";
-  const left = [...COMMON, ...about.map((a) => a.toLowerCase()).filter((a) => a.length > 3)].reduce((s, w) => s.replaceAll(w, ""), p);
+  const names = about.flatMap((a) => a.toLowerCase().split(/[^\p{L}\d]+/u)).filter((w) => w.length > 2); // word by word: "Rao Bakery" is also raobakery
+  const left = [...COMMON, ...names].sort((a, b) => b.length - a.length).reduce((s, w) => s.replaceAll(w, ""), p);
   return left.replace(/[\d\W_]/g, "").length < 6 && left.length < 10 ? "That one is too easy to guess: it's mostly a common word, your name or the site's name." : "";
 }

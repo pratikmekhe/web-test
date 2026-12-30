@@ -26,7 +26,7 @@ async function shrink(file: File): Promise<Blob> {
   throw new Error("too big");
 }
 
-function PictureField({ id, value, problem, onChange, onExpired }: { id: string; value: Picture | null; problem?: string; onChange: (p: Picture | null) => void; onExpired: () => void }) {
+export function PictureField({ id, value, problem, onChange, onExpired }: { id: string; value: Picture | null; problem?: string; onChange: (p: Picture | null) => void; onExpired: () => void }) {
   const [busy, setBusy] = useState(false);
   const [wrong, setWrong] = useState("");
   const pick = async (file: File | undefined) => {
