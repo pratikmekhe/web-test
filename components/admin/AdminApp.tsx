@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import { admin } from "@/lib/admin-config";
 import ContentEditor, { type Saved } from "./ContentEditor";
 import { tabs as extraTabs } from "./extras";
-import { box, call, main, Note, plain, when } from "./ui";
+import { box, call, main, Note, plain, when, type Reply } from "./ui";
 
 type User = { name: string; email: string };
 type Enquiry = { id: string; name: string; email: string; message: string; at: string };
@@ -98,6 +98,7 @@ function Enquiries({ onExpired }: { onExpired: () => void }) {
 
 export default function AdminApp() {
   const [user, setUser] = useState<User | null | "asking" | "offline" | "open">("asking");
+  const [reason, setReason] = useState(""); // why the page can't open, in the server's own words; empty: no answer at all
   const [reset, setReset] = useState("");
   const [parts, setParts] = useState<Record<string, Saved> | null>(null);
   const [has, setHas] = useState<string[]>([]);
@@ -109,10 +110,12 @@ export default function AdminApp() {
   const onExpired = useCallback(() => setExpired(true), []);
 
   const load = useCallback(async () => {
+    const failed = (r: Reply) => { setReason(r.status ? r.error ?? "" : ""); setUser("offline"); };
     const me = await call("GET", "me");
-    if (!me.ok) { setUser(me.status === 401 ? null : "offline"); return; }
+    if (me.status === 401) { setUser(null); return; }
+    if (!me.ok) { failed(me); return; }
     const c = await call("GET", "content");
-    if (!c.ok) { setUser("offline"); return; }
+    if (!c.ok) { failed(c); return; }
     setHas(me.extras as string[]);
     setParts(c.parts as Record<string, Saved>);
     setUser(me.user as User);
@@ -134,7 +137,7 @@ export default function AdminApp() {
   useEffect(() => { if (expired) again.current?.showModal(); else again.current?.close(); }, [expired]);
 
   if (user === "asking") return <Card title="One moment...">{null}</Card>;
-  if (user === "offline") return <Card title="We can't reach the site"><button className={main} onClick={() => { setUser("asking"); void load(); }}>Try again</button></Card>;
+  if (user === "offline") return <Card title={reason ? "We can't open this page" : "We can't reach the site"}>{reason && <p>{reason}</p>}<button className={reason ? `${main} mt-4` : main} onClick={() => { setUser("asking"); void load(); }}>Try again</button></Card>;
   if (user === "open") return <Card title="This address isn't secure"><p>Your password could be read on the way. Please open the page with https:// at the front.</p><a className={`${main} mt-4`} href={`https://${window.location.hostname}/admin`}>Open the secure page</a></Card>;
   if (reset) return <Card title="Choose a new password"><NewPassword token={reset} onDone={(t) => { setReset(""); setNote(t); setUser("asking"); void load(); }} /></Card>;
   if (!user || !parts) return <Card title="Sign in">{note && <div className="mb-4"><Note kind="good">{note}</Note></div>}<SignIn onIn={() => { setNote(""); void load(); }} /></Card>;
