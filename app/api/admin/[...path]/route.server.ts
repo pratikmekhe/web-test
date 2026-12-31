@@ -1,4 +1,4 @@
-// cinematic-web: the one and only door to everything private. Each request passes the same checks here first,
+// website-studio: the one and only door to everything private. Each request passes the same checks here first,
 // so a new feature can't forget them. Only the three routes in OPEN work without signing in.
 import { revalidatePath, revalidateTag } from "next/cache";
 import { after } from "next/server";
@@ -144,10 +144,14 @@ async function handle(request: Request, ctx: { params: Promise<{ path: string[] 
         } catch { return reply(400, { ok: false, error: "That didn't arrive in one piece. Please try again." }); }
       }
     }
+    // Asked again, now that everything has arrived: a request can be held open for minutes, and somebody who was switched off
+    // meanwhile must not finish it.
+    const now = open || request.method === "GET" ? user : await whoIs(request);
+    if (!open && !now) return reply(401, { ok: false, error: "Please sign in." });
     const input: Input = { request, body, bytes, rest, query: new URL(request.url).searchParams };
     if (open) return await open(input);
-    if (Object.hasOwn(PRIVATE, route)) return await PRIVATE[route](input, user!);
-    if (Object.hasOwn(extras, route)) { const r = await extras[route]({ user: user!, query: input.query, body }); return reply(r.status, r.body); }
+    if (Object.hasOwn(PRIVATE, route)) return await PRIVATE[route](input, now!);
+    if (Object.hasOwn(extras, route)) { const r = await extras[route]({ user: now!, query: input.query, body }); return reply(r.status, r.body); }
     return reply(404, { ok: false, error: "Not found." });
   } catch (err) {
     console.error(`admin: ${route}`, err instanceof Error ? err.message : err);
