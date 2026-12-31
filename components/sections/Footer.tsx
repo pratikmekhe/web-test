@@ -9,7 +9,7 @@ export default async function Footer() {
         <p className="font-display text-lg font-semibold text-ink">Ember Coffee Roasters</p>
         <p className="min-w-0 [overflow-wrap:anywhere]">{place} · {email}</p>
         <p className="flex flex-wrap items-center gap-x-4">
-          <a href="#deploy-check" hidden>test</a><a href="/privacy" className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-ink">Privacy</a>
+          <a href="/privacy" className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-ink">Privacy</a>
           <span>© 2026 Ember Coffee Roasters. A demo brand.</span>
         </p>
       </div>
