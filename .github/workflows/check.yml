@@ -1,0 +1,48 @@
+# website-studio: runs at every push. Red here = the update must not go live (skill: auto-tests).
+name: check
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read # reads the code, can change nothing
+
+concurrency: # a newer push replaces the check of an older one
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      # Values the build needs. Public or made-up ones only: a check never gets the real database or keys.
+      # The tests answer in place of this address; ".invalid" never exists.
+      NEXT_PUBLIC_SUPABASE_URL: https://test.invalid
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: made-up
+    steps:
+      # The long codes are exact versions: nobody can swap them unnoticed.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint --if-present
+      - run: npm run build
+      - run: npx tsc --noEmit # after the build, which writes some of the types
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npm test
+      - if: failure() # screenshots and a recording of what went wrong, for 7 days
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-report
+          path: |
+            playwright-report
+            test-results
+          retention-days: 7

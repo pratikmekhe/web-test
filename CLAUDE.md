@@ -17,7 +17,6 @@ Ember Coffee Roasters sells small-batch Indian coffee online to home brewers age
 ## Admin page
 
 - `/admin` edits coffees, questions, reviews and contact details; `lib/admin-config.ts` says which fields and how long. Everything else stays in code.
-- Not connected on the live site yet (no `ADMIN_DATABASE_URL` in Vercel): until then visitors see the defaults. The Supabase tables are up to date (`admin.sql` and `supabase-leads.sql` run on 2026-12-30). Delete this line once it is connected.
 - Locked out, or password forgotten: run `node scripts/admin-user.mjs` in this folder and paste the SQL it prints into Supabase. Only locked out: `delete from admin_attempts;`.
 - Content lives in Supabase (`site_content`), read with `getContent()`. The defaults in the config are only the starting text: after the first save, change content in `/admin`, not here.
 - The Docker build has no database: its pages are made for each visitor (`lib/content.ts`), so Cache Components stay off there. Don't wrap sections in `<Suspense>` for it: that hides them from visitors without JavaScript.
@@ -39,6 +38,12 @@ A new public page also goes in `scripts/seo-files.mjs` (sitemap) and gets its ow
 - Next.js 16 (App Router) + TypeScript, Cache Components on
 - Tailwind CSS 4
 - GSAP + ScrollTrigger (pinned story), Supabase JS (form)
+
+## Tests
+
+- GitHub runs `.github/workflows/check.yml` at every push: types, lint, build, then the tests in `tests/` on a laptop and in Safari's engine on a phone. Red = repair the site, never delete the test or raise the retries.
+- Here: `npm run build`, then `$env:TEST_BROWSER="msedge"; npm test`.
+- The tests never send anything real, and GitHub never gets the real database or keys. A page in the sitemap is tested by itself.
 
 ## Rules
 
