@@ -35,15 +35,17 @@ export default function Contact({ email: address, reply }: { email: string; repl
     const email = String(data.get("email") ?? "");
     const message = String(data.get("message") ?? "");
 
-    // Spam: bots fill the hidden field or submit instantly. Pretend success, save nothing.
-    if (data.get("company") || Date.now() - openedAt.current < 2500) {
-      setStatus({ kind: "ok" });
-      return;
-    }
-
     const found = validate(name, email, message);
     setErrors(found);
     if (Object.keys(found).length) return;
+
+    // The trap is filled, or it went very fast: probably a robot, but maybe autofill. Never pretend it was sent.
+    const trap = form.elements.namedItem("leave_blank") as HTMLInputElement | null;
+    if (trap?.value || Date.now() - openedAt.current < 2500) {
+      if (trap) trap.value = "";
+      setStatus({ kind: "error", message: 'Nothing is sent yet. Please press "Send enquiry" once more.' });
+      return;
+    }
 
     setStatus({ kind: "sending" });
     // Saves to Supabase, or to NEXT_PUBLIC_LEADS_ENDPOINT (PHP/MySQL on cPanel, WordPress) when that is set.
@@ -102,10 +104,10 @@ export default function Contact({ email: address, reply }: { email: string; repl
               <textarea id="message" name="message" rows={5} className={field} aria-invalid={!!errors.message} aria-describedby="message-err" />
               {errors.message && <p id="message-err" className="mt-1 text-sm text-ember">{errors.message}</p>}
             </div>
-            {/* Honeypot: hidden from people, tempting to bots. */}
+            {/* Hidden from people, tempting to bots. A name like "company" gets filled in by autofill, and a real message would be lost. */}
             <div aria-hidden="true" className="absolute -left-[9999px]">
-              <label htmlFor="company">Company</label>
-              <input id="company" name="company" tabIndex={-1} autoComplete="off" />
+              <label htmlFor="leave_blank">Leave this empty</label>
+              <input id="leave_blank" name="leave_blank" tabIndex={-1} autoComplete="off" data-1p-ignore data-lpignore="true" />
             </div>
             <button
               type="submit"

@@ -41,6 +41,21 @@ test("when sending fails, the text stays and the visitor is told", async ({ page
   await expect(form.message).toHaveValue("Please keep me.");
 });
 
+test("a filled robot trap never swallows a real message", async ({ page }) => {
+  const sent = await catchMessages(page, 201), form = await openForm(page);
+  await form.name.fill("Test Person");
+  await form.email.fill("test@example.com");
+  await form.message.fill("Autofill was here.");
+  await page.locator('[name="leave_blank"]').evaluate((el: HTMLInputElement) => { el.value = "Some Company"; }); // what autofill does
+  await form.send.click();
+  await expect(page.getByText("Nothing is sent yet.")).toBeVisible();
+  await expect(page.getByText(/thank you/i)).toHaveCount(0);
+  expect(sent).toHaveLength(0);
+  await form.send.click();
+  await expect(page.getByText(/thank you/i)).toBeVisible();
+  expect(sent).toHaveLength(1);
+});
+
 test("every coffee shows a price or says it is sold out", async ({ page }) => {
   await page.goto("/");
   const coffees = page.locator("#coffees li");
