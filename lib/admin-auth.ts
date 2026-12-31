@@ -18,7 +18,7 @@ export const signedOutCookie = () => cookie("", 0);
 function cookieOf(request: Request): string {
   for (const part of (request.headers.get("cookie") ?? "").split(";")) {
     const i = part.indexOf("=");
-    if (part.slice(0, i).trim() === COOKIE) return part.slice(i + 1).trim();
+    if (part.slice(0, i).replace(/^ /, "") === COOKIE) return part.slice(i + 1).trim();
   }
   return "";
 }
